@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: ipl-auction-war-room
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
