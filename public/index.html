@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>IPL Auction War Room</title>
+<style>
+  :root{--bg:#0d1026;--card:#1a1f45;--card2:#232a5c;--gold:#ffc83d;--text:#f4f5ff;--muted:#a7add6;--green:#2fd67a;--red:#ff5d6c;--line:#39407c}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:linear-gradient(180deg,#0d1026,#171c42);color:var(--text);min-height:100vh}
+  .wrap{max-width:560px;margin:0 auto;padding:16px 14px 90px}
+  h1{font-size:26px;margin:8px 0 2px;text-align:center}
+  h1 .gold{color:var(--gold)}
+  .sub{text-align:center;color:var(--muted);margin:0 0 18px;font-size:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+  label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px}
+  input,select{width:100%;padding:13px;border-radius:11px;border:1px solid var(--line);background:#10143a;color:var(--text);font-size:16px}
+  button{width:100%;padding:15px;border:0;border-radius:13px;font-size:17px;font-weight:700;cursor:pointer;margin-top:12px}
+  .primary{background:var(--gold);color:#231a00}
+  .green{background:var(--green);color:#04240f}
+  .ghost{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+  .danger{background:transparent;color:var(--red);border:1px solid var(--red)}
+  button:disabled{opacity:.45}
+  .row{display:flex;gap:10px}.row>*{flex:1}
+  .code{font-size:40px;letter-spacing:8px;text-align:center;font-weight:800;color:var(--gold);margin:6px 0}
+  .pill{display:inline-block;padding:3px 10px;border-radius:999px;background:var(--card2);border:1px solid var(--line);font-size:12px;color:var(--muted)}
+  .team{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+  .team:last-child{border-bottom:0}
+  .team small{color:var(--muted);display:block}
+  .money{font-weight:800;color:var(--gold);white-space:nowrap}
+  .lotname{font-size:30px;font-weight:800;text-align:center;margin:6px 0 2px}
+  .lotmeta{text-align:center;color:var(--muted)}
+  .bid{font-size:44px;font-weight:900;text-align:center;color:var(--gold);margin:10px 0 0}
+  .bidder{text-align:center;color:var(--muted);min-height:20px}
+  .timer{height:10px;background:#10143a;border-radius:99px;overflow:hidden;margin:14px 0 4px}
+  .timer div{height:100%;background:var(--green);transition:width .3s linear}
+  .timer.low div{background:var(--red)}
+  .secs{text-align:center;font-weight:700}
+  .squad{font-size:14px;color:var(--muted);margin:6px 0 2px;line-height:1.55}
+  .squad b{color:var(--text)}
+  .log{font-size:14px;line-height:1.7;color:var(--muted)}
+  .log b{color:var(--text)}
+  .err{background:#4a1620;border:1px solid var(--red);color:#ffd7db;padding:11px 13px;border-radius:11px;margin:12px 0;display:none}
+  .champ{text-align:center;font-size:22px}
+  .champ .big{font-size:34px;font-weight:900;color:var(--gold)}
+  .match{padding:10px 0;border-bottom:1px solid var(--line)}
+  .match:last-child{border-bottom:0}
+  .match small{color:var(--muted)}
+  details summary{cursor:pointer;padding:8px 0;font-weight:700}
+  .hidden{display:none!important}
+  .warn{color:var(--gold);font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🏏 IPL Auction <span class="gold">War Room</span></h1>
+  <p class="sub">Bid live against your friends. Build your XI. Win the trophy.</p>
+  <div class="err" id="err"></div>
+
+  <!-- Home -->
+  <div id="home">
+    <div class="card">
+      <b>Create a room</b>
+      <label>Your name</label><input id="cName" maxlength="24" placeholder="e.g. Rahul">
+      <label>Team name</label><input id="cTeam" maxlength="24" placeholder="e.g. Rahul Royals">
+      <label>Budget per team</label>
+      <select id="cBudget"><option value="80">₹80 crore</option><option value="100" selected>₹100 crore</option><option value="120">₹120 crore</option></select>
+      <button class="primary" onclick="createRoom()">Create room</button>
+    </div>
+    <div class="card">
+      <b>Join a room</b>
+      <label>Room code</label><input id="jCode" maxlength="5" style="text-transform:uppercase" placeholder="e.g. KX7PQ">
+      <label>Your name</label><input id="jName" maxlength="24" placeholder="e.g. Aman">
+      <label>Team name</label><input id="jTeam" maxlength="24" placeholder="e.g. Aman Avengers">
+      <button class="green" onclick="joinRoom()">Join room</button>
+    </div>
+    <div class="card log">
+      <b>How to play:</b> 2–8 friends, ₹100 cr each. Players come one by one — bid or pass before the timer ends.
+      Build an XI of 11 with max 4 overseas, at least 1 wicket-keeper and 5 bowling options.
+      One RTM steal card each. Pick a captain (double points), then simulated knockouts decide the champion 🏆
+    </div>
+  </div>
+
+  <!-- Game -->
+  <div id="game" class="hidden">
+    <div class="card" id="lobbyCard">
+      <div class="sub" style="margin:0">Room code — share it with your friends</div>
+      <div class="code" id="roomCode"></div>
+      <button class="ghost" onclick="shareInvite()">📲 Share invite</button>
+      <div id="lobbyTeams"></div>
+      <button class="primary hidden" id="startBtn" onclick="act('start')">Start auction</button>
+      <p class="sub" id="waitMsg" style="margin:10px 0 0"></p>
+    </div>
+
+    <div class="card hidden" id="lotCard">
+      <div style="text-align:center"><span class="pill" id="lotPill"></span></div>
+      <div class="lotname" id="lotName"></div>
+      <div class="lotmeta" id="lotMeta"></div>
+      <div class="bid" id="lotBid"></div>
+      <div class="bidder" id="lotBidder"></div>
+      <div class="timer" id="timerBar"><div id="timerFill"></div></div>
+      <div class="secs" id="timerSecs"></div>
+      <button class="primary" id="bidBtn" onclick="bid()"></button>
+      <div class="row">
+        <button class="ghost" id="jumpBtn" onclick="jumpBid()"></button>
+        <button class="danger" id="passBtn" onclick="act('pass')">Pass</button>
+      </div>
+      <p class="warn" id="squadWarn"></p>
+    </div>
+
+    <div class="card hidden" id="rtmCard" style="border-color:var(--gold)">
+      <div class="lotname" style="font-size:22px">⚡ RTM window!</div>
+      <p class="lotmeta" id="rtmText"></p>
+      <div class="secs" id="rtmSecs"></div>
+      <button class="primary" id="rtmBtn" onclick="act('rtm')">Use my RTM card — steal him!</button>
+    </div>
+
+    <div class="card hidden" id="captainCard">
+      <b>Auction done! Pick your captain</b>
+      <p class="sub" style="text-align:left;margin:6px 0">Captain's rating counts double.</p>
+      <div id="captainList"></div>
+      <button class="primary hidden" id="koBtn" onclick="act('knockouts')">Start knockouts 🏆</button>
+      <p class="sub" id="koWait" style="margin:10px 0 0"></p>
+    </div>
+
+    <div class="card hidden" id="resultCard"></div>
+
+    <div class="card">
+      <b>Teams</b>
+      <div id="teams"></div>
+    </div>
+    <div class="card" id="logCard">
+      <b>Recent sales</b>
+      <div class="log" id="soldLog">No sales yet.</div>
+    </div>
+    <button class="ghost" onclick="leave()">Leave room</button>
+  </div>
+</div>
+
+<script>
+let seat = null; try { seat = JSON.parse(localStorage.getItem("auctionSeat") || "null"); } catch(e) {}
+let state = null, pollTimer = null, clockOffset = 0;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const cr = n => "₹" + (Math.round(n * 100) / 100) + " cr";
+function showErr(msg) { const e = $("err"); e.textContent = msg || ""; e.style.display = msg ? "block" : "none"; if (msg) setTimeout(() => showErr(""), 4500); }
+
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || "Something went wrong");
+  return data;
+}
+function saveSeat(code, playerId) { seat = { code, playerId }; localStorage.setItem("auctionSeat", JSON.stringify(seat)); }
+
+async function createRoom() {
+  try {
+    const d = await api("/api/rooms", { name: $("cName").value, team: $("cTeam").value, budget: $("cBudget").value });
+    saveSeat(d.code, d.playerId); enter(d.state);
+  } catch (e) { showErr(e.message); }
+}
+async function joinRoom() {
+  try {
+    const code = $("jCode").value.trim().toUpperCase();
+    const d = await api("/api/rooms/" + code + "/join", { name: $("jName").value, team: $("jTeam").value });
+    saveSeat(d.code, d.playerId); enter(d.state);
+  } catch (e) { showErr(e.message); }
+}
+async function rejoin() {
+  if (!seat) return;
+  try {
+    const d = await api("/api/rooms/" + seat.code + "/join", { playerId: seat.playerId });
+    enter(d.state);
+  } catch (e) { seat = null; localStorage.removeItem("auctionSeat"); }
+}
+function enter(s) {
+  $("home").classList.add("hidden"); $("game").classList.remove("hidden");
+  render(s);
+  clearInterval(pollTimer);
+  pollTimer = setInterval(poll, 1000);
+}
+function leave() {
+  clearInterval(pollTimer); seat = null; state = null;
+  localStorage.removeItem("auctionSeat");
+  $("game").classList.add("hidden"); $("home").classList.remove("hidden");
+}
+async function poll() {
+  if (!seat) return;
+  try { const d = await api("/api/rooms/" + seat.code + "/state?playerId=" + seat.playerId); render(d.state); }
+  catch (e) { /* keep polling; room may have expired */ }
+}
+async function act(action, extra) {
+  try {
+    const d = await api("/api/rooms/" + seat.code + "/" + action, Object.assign({ playerId: seat.playerId }, extra || {}));
+    render(d.state);
+  } catch (e) { showErr(e.message); poll(); }
+}
+function bid() { act("bid"); }
+function jumpBid() { if (state && state.lot) act("bid", { amount: Math.round((state.lot.nextBid + 1) * 100) / 100 }); }
+function shareInvite() {
+  const text = "🏏 IPL Auction War Room — online!\nWe each get ₹" + state.budget + " crore. Bid live, build your XI (max 4 overseas), pick a captain, knockouts decide the champion 🏆\nJoin code: " + state.code + "\nOpen this link, tap Join, enter the code: " + location.href;
+  if (navigator.share) navigator.share({ text }).catch(() => {});
+  else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => showErr("Invite copied — paste it to your friends!"));
+}
+
+function me() { return state ? state.players.find(p => p.isMe) : null; }
+function teamName(id) { const p = state.players.find(x => x.id === id); return p ? p.team : ""; }
+
+function render(s) {
+  state = s; clockOffset = s.serverNow - Date.now();
+  $("roomCode").textContent = s.code;
+  const m = me(), isHost = m && m.isHost;
+
+  // Lobby
+  $("lobbyCard").classList.toggle("hidden", s.phase !== "lobby");
+  $("lobbyTeams").innerHTML = s.players.map(p =>
+    `<div class="team"><div><b>${esc(p.team)}</b>${p.isHost ? " 👑" : ""}${p.isMe ? " (you)" : ""}<small>${esc(p.name)}</small></div><div class="money">${cr(p.budget)}</div></div>`).join("");
+  $("startBtn").classList.toggle("hidden", !(isHost && s.phase === "lobby"));
+  $("startBtn").disabled = s.players.length < 2;
+  $("waitMsg").textContent = s.phase !== "lobby" ? "" :
+    s.players.length < 2 ? "Waiting for friends to join with the code…" :
+    isHost ? s.players.length + " players in. Start when everyone is ready!" : "Waiting for the host to start…";
+
+  // Live lot
+  const lot = s.lot, showLot = (s.phase === "auction" || s.phase === "rtm") && lot;
+  $("lotCard").classList.toggle("hidden", !showLot);
+  if (showLot) {
+    $("lotPill").textContent = "Lot " + lot.lotNumber + " / " + lot.totalLots + " · " + lot.category.toUpperCase();
+    $("lotName").textContent = lot.name;
+    $("lotMeta").textContent = lot.role + (lot.overseas ? " · Overseas ✈️" : " · Indian") +
+      (lot.rating ? " · Rating " + lot.rating : " · Rating hidden 🤫") + " · Base " + cr(lot.base);
+    $("lotBid").textContent = lot.highestBidder ? cr(lot.currentBid) : cr(lot.base);
+    $("lotBidder").textContent = lot.highestBidder ? "Highest: " + teamName(lot.highestBidder) : "No bids yet — who opens?";
+    const mine = lot.highestBidder === (m && m.id);
+    const full = m && m.squad.length >= 11;
+    $("bidBtn").textContent = mine ? "You are winning 🎉" : "Bid " + cr(lot.nextBid);
+    $("bidBtn").disabled = mine || full || s.phase !== "auction";
+    $("jumpBtn").textContent = "Jump bid " + cr(Math.round((lot.nextBid + 1) * 100) / 100);
+    $("jumpBtn").disabled = mine || full || s.phase !== "auction";
+    $("passBtn").disabled = mine || s.phase !== "auction";
+    $("passBtn").textContent = m && lot.passed.includes(m.id) ? "Passed ✓" : "Pass";
+    // Squad warnings
+    let warn = "";
+    if (m) {
+      const wk = m.squad.some(x => x.role === "WK");
+      const bowl = m.squad.filter(x => x.role === "BOWL" || x.role === "AR").length;
+      if (m.squad.length >= 8 && !wk) warn += "⚠️ You still need a wicket-keeper. ";
+      if (m.squad.length >= 8 && bowl < 5) warn += "⚠️ Bowling options: " + bowl + "/5. ";
+      if (full) warn += "Your XI is complete 🎉";
+    }
+    $("squadWarn").textContent = warn;
+  }
+
+  // RTM
+  $("rtmCard").classList.toggle("hidden", s.phase !== "rtm" || !s.rtm);
+  if (s.phase === "rtm" && s.rtm) {
+    $("rtmText").textContent = s.rtm.winnerTeam + " bought " + s.rtm.playerName + " for " + cr(s.rtm.price) + ". Match the price to steal him!";
+    $("rtmBtn").disabled = !m || m.rtmSpent || teamName(m.id) === s.rtm.winnerTeam;
+    $("rtmBtn").textContent = m && m.rtmSpent ? "RTM card already used" : "Use my RTM card — steal him for " + cr(s.rtm.price);
+  }
+
+  // Captain
+  $("captainCard").classList.toggle("hidden", s.phase !== "captain");
+  if (s.phase === "captain" && m) {
+    $("captainList").innerHTML = m.squad.map(x =>
+      `<button class="${m.captainId === x.playerId ? "green" : "ghost"}" onclick="act('captain',{squadPlayerId:'${x.playerId}'})">${m.captainId === x.playerId ? "⭐ " : ""}${esc(x.name)} · ${x.role} · ${x.rating}</button>`).join("");
+    $("koBtn").classList.toggle("hidden", !isHost);
+    const picked = s.players.filter(p => p.captainId).length;
+    $("koWait").textContent = isHost ? picked + "/" + s.players.length + " captains picked. You can start knockouts anytime (missing captains auto-pick)." :
+      picked + "/" + s.players.length + " captains picked. Waiting for host…";
+  }
+
+  // Results
+  const done = s.phase === "done";
+  $("resultCard").classList.toggle("hidden", !done);
+  if (done) {
+    let html = `<div class="champ">🏆 CHAMPION<div class="big">${esc(s.champion.team)}</div><div>${esc(s.champion.name)} · Team rating ${s.champion.rating}</div></div>`;
+    for (const round of s.rounds) {
+      html += `<b>${esc(round.name)}</b>`;
+      if (round.byes && round.byes.length) html += `<div class="match"><small>Bye: ${round.byes.map(esc).join(", ")}</small></div>`;
+      for (const match of round.matches)
+        html += `<div class="match"><b>${esc(match.a)}</b> ${match.scoreA} vs ${match.scoreB} <b>${esc(match.b)}</b><br>Winner: <b>${esc(match.winner)}</b><br><small>${esc(match.commentary)}</small></div>`;
+    }
+    if (isHost) html += `<button class="primary" onclick="act('rematch')">Play again — same room</button>`;
+    $("resultCard").innerHTML = html;
+  }
+
+  // Teams + squads
+  $("teams").innerHTML = s.players.map(p => {
+    const wk = p.squad.some(x => x.role === "WK");
+    const bowl = p.squad.filter(x => x.role === "BOWL" || x.role === "AR").length;
+    return `<details ${p.isMe ? "open" : ""}><summary>${esc(p.team)}${p.isMe ? " (you)" : ""} — ${cr(p.budget)} · ${p.squad.length}/11 · ✈️${p.overseas}/4${p.rating ? " · ⭐" + p.rating : ""}${p.rtmSpent ? " · RTM used" : ""}</summary>
+      <div class="squad">${p.squad.length ? p.squad.map(x => `<b>${esc(x.name)}</b> (${x.role}${x.overseas ? " ✈️" : ""}, ${x.rating}) ${cr(x.price)}`).join("<br>") : "No players yet."}
+      <br>Keeper: ${wk ? "✓" : "✗"} · Bowling options: ${bowl}/5</div></details>`;
+  }).join("");
+
+  $("soldLog").innerHTML = s.soldLog.length ?
+    s.soldLog.map(x => `<b>${esc(x.name)}</b> → ${esc(x.team)}${x.price ? " · " + cr(x.price) : ""}`).join("<br>") : "No sales yet.";
+  tick();
+}
+
+function tick() {
+  if (!state) return;
+  const now = Date.now() + clockOffset;
+  if (state.lot && (state.phase === "auction")) {
+    const left = Math.max(0, state.lot.endsAt - now);
+    $("timerSecs").textContent = "⏱ " + Math.ceil(left / 1000) + "s";
+    $("timerFill").style.width = Math.min(100, left / 250) + "%";
+    $("timerBar").classList.toggle("low", left < 6000);
+  } else if (state.phase === "rtm" && state.rtm) {
+    $("timerSecs").textContent = "SOLD!";
+    $("rtmSecs").textContent = "⏱ " + Math.ceil(Math.max(0, state.rtm.endsAt - now) / 1000) + "s to steal";
+  }
+}
+setInterval(tick, 250);
+rejoin();
+</script>
+</body>
+</html>
